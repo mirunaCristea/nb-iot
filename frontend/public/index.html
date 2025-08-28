@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>SmartProtect</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background:#0b1220; color:#fff; }
+    .row { display:flex; gap:12px; margin:12px; }
+    .card { flex:1; background:#121a2b; border:1px solid #223; border-radius:14px; padding:12px 16px; }
+    .title { font-size:14px; opacity:.8; }
+    .value { font-size:28px; font-weight:700; margin-top:6px; }
+    .banner { padding:10px 16px; font-weight:700; }
+    .ok { background:#2ecc71; color:#101; }
+    .bad { background:#e74c3c; color:#101; }
+    /* triunghi distanță */
+    .tri { text-align:center; padding:10px 0 4px; }
+  </style>
+</head>
+<body>
+  <div id="banner" class="banner ok">SAFE</div>
+
+  <div class="row">
+    <div class="card">
+      <div class="title">Light</div>
+      <div id="lux" class="value">— lx</div>
+      <div id="daynight" class="title">DAY</div>
+    </div>
+    <div class="card">
+      <div class="title">Noise</div>
+      <div id="noise" class="value">OFF</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="card" style="flex: 1 1 100%;">
+      <div class="title" style="text-align:center">Distance</div>
+      <div class="tri">
+        <svg width="320" height="130" viewBox="0 0 320 130">
+          <polygon id="tri" points="160,0 0,130 320,130" fill="#2ecc71" stroke="#ffffff" stroke-width="2"/>
+        </svg>
+      </div>
+      <div id="dist" class="value" style="text-align:center">—</div>
+      <div id="near" class="title" style="text-align:center">status: FAR</div>
+    </div>
+  </div>
+
+  <!-- date inițiale din server (Jinja) -->
+ 
+
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script>
+    const el = {
+      banner: document.getElementById('banner'),
+      lux: document.getElementById('lux'),
+      daynight: document.getElementById('daynight'),
+      noise: document.getElementById('noise'),
+      tri: document.getElementById('tri'),
+      dist: document.getElementById('dist'),
+      near: document.getElementById('near'),
+    };
+
+    function render(s) {
+      if (!s) return;
+      // banner
+      el.banner.textContent = s.alarm ? 'ALARM' : 'SAFE';
+      el.banner.className = 'banner ' + (s.alarm ? 'bad' : 'ok');
+      // light
+      el.lux.textContent = (s.lux != null) ? Math.round(s.lux) + ' lx' : '— lx';
+      el.daynight.textContent = s.isNight ? 'NIGHT' : 'DAY';
+      // noise
+      el.noise.textContent = s.noise ? 'ON' : 'OFF';
+      el.noise.style.color = s.noise ? '#f39c12' : '#fff';
+      // distance
+      const distOk = s.distanceCm != null && s.distanceCm <= 9000;
+      el.dist.textContent = distOk ? Math.round(s.distanceCm) + ' cm' : '—';
+      el.near.textContent = 'status: ' + (s.near ? 'NEAR' : 'FAR');
+      el.tri.setAttribute('fill', s.near ? '#f39c12' : '#2ecc71');
+    }
+
+    // 1) randare imediată din server (Jinja)
+    render(window.initialState);
+
+    // 2) fallback: dacă n-am nimic, cerem cu GET /api/state
+    if (!window.initialState || Object.keys(window.initialState).length === 0) {
+      fetch('/api/state').then(r => r.json()).then(render).catch(()=>{});
+    }
+
+    // 3) live updates prin Socket.IO
+    const socket = io();
+    socket.on('state', render);
+  </script>
+</body>
+</html>
